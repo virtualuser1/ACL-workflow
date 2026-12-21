@@ -480,7 +480,7 @@ function syncPastDateControls(){
   if(notice){
     notice.style.display = past ? "block" : "none";
     notice.textContent = past
-      ? "🔒 यह पुरानी तारीख है। इस तारीख के कार्य केवल देखे जा सकते हैं; नया कार्य देना या किसी कार्य में बदलाव करना प्रतिबंधित है।"
+      ? "🔒 This is a past date. Tasks for this date can only be viewed; adding new tasks or modifying existing ones is not permitted.
       : "";
   }
 }
@@ -694,9 +694,9 @@ async function bulkDeleteTasks() {
   alert(`Done:\nSuccess: ${successCount}\nFailed: ${failCount}`); await refreshAll();
 }
 
-async function toggleMemo(id,done){ if(isPastDate()){ alert("पुरानी तारीख के कार्य में बदलाव प्रतिबंधित है।"); return; } try{ await taskApi({action:"memo_done", task_id:Number(id), done}); await refreshAll(); }catch(e){ alert(e.message); } }
+async function toggleMemo(id,done){ if(isPastDate()){ alert("Modifying entries from a past date is prohibited."); return; } try{ await taskApi({action:"memo_done", task_id:Number(id), done}); await refreshAll(); }catch(e){ alert(e.message); } }
 async function reassign(id){
-  if(isPastDate()){ alert("पुरानी तारीख के कार्य reassign नहीं किए जा सकते।"); return; }
+  if(isPastDate()){ alert("Tasks with past dates cannot be reassigned."); return; }
   const task = tasks.find(t => t.id === id); if(!task){ alert("Task not found"); return; }
   const names = operators.map(o => `${o.full_name} [${o.id}]`).join("\n"), answer = prompt("REASSIGN\n\n" + names + "\n\nEnter Operator ID:");
   const n = Number(answer); if(!Number.isInteger(n)) return;
@@ -705,10 +705,10 @@ async function reassign(id){
 
 let pendingHoldTaskId = null;
 function initHoldReasons(){ const sel = $("holdReasonSelect"); sel.innerHTML = `<option value="">— Select Hold Reason —</option>` + HOLD_REASONS.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join(""); }
-function openHoldReason(id){ if(isPastDate()){ alert("पुरानी तारीख के कार्य में बदलाव प्रतिबंधित है।"); return; } pendingHoldTaskId = Number(id); $("holdReasonTaskLabel").textContent = "Task #" + id; $("holdReasonSelect").value = ""; $("holdReasonOverlay").classList.remove("hidden"); }
+function openHoldReason(id){ if(isPastDate()){ alert("Modifying entries from a past date is prohibited."); return; } pendingHoldTaskId = Number(id); $("holdReasonTaskLabel").textContent = "Task #" + id; $("holdReasonSelect").value = ""; $("holdReasonOverlay").classList.remove("hidden"); }
 function cancelHoldReason(){ pendingHoldTaskId = null; $("holdReasonOverlay").classList.add("hidden"); }
 async function confirmHoldReason(){
-  if(isPastDate()){ alert("पुरानी तारीख के कार्य में बदलाव प्रतिबंधित है।"); return; }
+  if(isPastDate()){ alert("Modifying entries from a past date is prohibited."); return; }
   const id = pendingHoldTaskId, reason = $("holdReasonSelect").value.trim(); if(!id || !reason){ alert("Select reason."); return; }
   try{ 
     // ✅ FIX: Send both 'reason' and 'hold_reason' to ensure backend saves it correctly regardless of expected field name
@@ -717,9 +717,9 @@ async function confirmHoldReason(){
     await refreshAll(); 
   }catch(e){ alert("Hold failed: " + e.message); }
 }
-async function resumeTask(id){ if(isPastDate()){ alert("पुरानी तारीख के कार्य में बदलाव प्रतिबंधित है।"); return; } if(!confirm("Resume?")) return; try{ await taskApi({action:"resume", task_id:id}); await refreshAll(); }catch(e){ alert(e.message); } }
+async function resumeTask(id){ if(isPastDate()){ alert("Modifying entries from a past date is prohibited."); return; } if(!confirm("Resume?")) return; try{ await taskApi({action:"resume", task_id:id}); await refreshAll(); }catch(e){ alert(e.message); } }
 async function deleteTask(id){
-  if(isPastDate()){ alert("पुरानी तारीख के कार्य delete नहीं किए जा सकते।"); return; }
+  if(isPastDate()){ alert("Old tasks cannot be deleted।"); return; }
   const reason = prompt(`Delete Task #${id}?\nReason:`); if(!reason?.trim()){ alert("Cancelled."); return; } if(!confirm(`Confirm delete #${id}?`)) return;
   try{ const task = tasks.find(t => t.id === id); await taskApi({action:"delete", task_id:id, reason:reason.trim()}); if(task) saveDeletedTask(task, reason.trim()); await refreshAll(); }catch(e){ alert("Delete failed: " + e.message); }
 }
