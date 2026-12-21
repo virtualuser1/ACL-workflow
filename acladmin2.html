@@ -1,167 +1,443 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Additional Causelist Dashboard</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Additional Causelist Dashboard</title>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script> 
-<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- External Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script> 
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-:root{
-  --primary:#2563eb;--primary-dark:#1d4ed8;--success:#059669;--success-light:#d1fae5;
-  --warning:#d97706;--warning-light:#fef3c7;--danger:#dc2626;--danger-light:#fee2e2;
-  --purple:#7c3aed;--purple-light:#ede9fe;--gray-50:#f8fafc;--gray-100:#f1f5f9;
-  --gray-200:#e2e8f0;--gray-300:#cbd5e1;--gray-400:#94a3b8;--gray-500:#64748b;
-  --gray-600:#475569;--gray-700:#334155;--gray-800:#1e293b;--gray-900:#0f172a;
-  --shadow-sm:0 1px 2px 0 rgb(0 0 0/0.05);--shadow:0 1px 3px 0 rgb(0 0 0/0.1);
-  --radius:10px;--radius-lg:14px;
-}
-body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--gray-50);color:var(--gray-800);line-height:1.5;min-height:100vh;font-size:15px}
-.wrap{max-width:1550px;margin:0 auto;padding:20px}
-.hidden{display:none!important}
-.card{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius-lg);padding:28px;margin-bottom:20px;box-shadow:var(--shadow-sm)}
-.card-no-pad{padding:0}
-.login{max-width:440px;margin:80px auto;text-align:center;padding:48px}
-.login h1{font-size:30px;font-weight:800;color:var(--gray-900);margin-bottom:6px}
-.login p{color:var(--gray-500);font-size:16px;margin-bottom:30px}
-h1,h2,h3{color:var(--gray-900)}
-h2{font-size:20px;font-weight:700;margin-bottom:18px}
-input,select,textarea,button{font-family:inherit;font-size:15px}
-label{display:block;font-size:13px;font-weight:700;color:var(--gray-600);margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px}
-input,select{width:100%;padding:12px 14px;border:1px solid var(--gray-300);border-radius:var(--radius);background:#fff;color:var(--gray-800);transition:border-color .2s,box-shadow .2s}
-input:focus,select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,0.12)}
-button{display:inline-flex;align-items:center;gap:6px;padding:12px 22px;border:none;border-radius:var(--radius);font-weight:700;cursor:pointer;transition:all .2s;font-size:15px}
-button:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
-button:disabled{opacity:.6;cursor:not-allowed;transform:none}
-.btn-primary{background:var(--primary);color:#fff}.btn-primary:hover{background:var(--primary-dark)}
-.btn-success{background:var(--success);color:#fff}.btn-success:hover{background:#047857}
-.btn-warning{background:var(--warning);color:#fff}.btn-warning:hover{background:#b45309}
-.btn-danger{background:var(--danger);color:#fff}.btn-danger:hover{background:#b91c1c}
-.btn-muted{background:var(--gray-200);color:var(--gray-700)}.btn-muted:hover{background:var(--gray-300)}
-.btn-sm{padding:7px 14px;font-size:13px}
-.btn-outline{background:transparent;border:1px solid var(--gray-300);color:var(--gray-700)}.btn-outline:hover{background:var(--gray-100)}
+    <style>
+        /* --- CSS Reset & Variables --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --primary: #2563eb; --primary-dark: #1d4ed8;
+            --success: #059669; --success-light: #d1fae5;
+            --warning: #d97706; --warning-light: #fef3c7;
+            --danger: #dc2626; --danger-light: #fee2e2;
+            --purple: #7c3aed; --purple-light: #ede9fe;
+            --gray-50: #f8fafc; --gray-100: #f1f5f9;
+            --gray-200: #e2e8f0; --gray-300: #cbd5e1;
+            --gray-400: #94a3b8; --gray-500: #64748b;
+            --gray-600: #475569; --gray-700: #334155;
+            --gray-800: #1e293b; --gray-900: #0f172a;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);
+            --radius: 10px; --radius-lg: 14px;
+        }
 
-.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-.header-title h1{font-size:26px;font-weight:800;margin-bottom:2px}
-.header-sub{font-size:14px;color:var(--gray-500)}
-.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:20px}
-.stat{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius-lg);padding:22px;box-shadow:var(--shadow-sm);transition:transform .2s,box-shadow .2s}
-.stat:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
-.stat-label{font-size:13px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
-.stat-value{font-size:32px;font-weight:800;color:var(--gray-900)}
-.stat-total .stat-value{color:var(--gray-800)}.stat-pending .stat-value{color:var(--warning)}.stat-hold .stat-value{color:var(--purple)}.stat-done .stat-value{color:var(--success)}.stat-memo .stat-value{color:var(--primary)}
-.stat-icon{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:19px;margin-bottom:12px}
-.stat-total .stat-icon{background:var(--gray-100);color:var(--gray-600)}.stat-pending .stat-icon{background:var(--warning-light);color:var(--warning)}.stat-hold .stat-icon{background:var(--purple-light);color:var(--purple)}.stat-done .stat-icon{background:var(--success-light);color:var(--success)}.stat-memo .stat-icon{background:rgba(37,99,235,0.1);color:var(--primary)}
+        /* --- Base Styles --- */
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--gray-50); color: var(--gray-800);
+            line-height: 1.5; min-height: 100vh; font-size: 15px;
+        }
+        .wrap { max-width: 1550px; margin: 0 auto; padding: 20px; }
+        .hidden { display: none !important; }
+        
+        /* --- Cards & Layout --- */
+        .card {
+            background: #fff; border: 1px solid var(--gray-200);
+            border-radius: var(--radius-lg); padding: 28px;
+            margin-bottom: 20px; box-shadow: var(--shadow-sm);
+        }
+        .card-no-pad { padding: 0; }
+        .login {
+            max-width: 440px; margin: 80px auto; text-align: center; padding: 48px;
+        }
+        .login h1 { font-size: 30px; font-weight: 800; color: var(--gray-900); margin-bottom: 6px; }
+        .login p { color: var(--gray-500); font-size: 16px; margin-bottom: 30px; }
+        
+        h1, h2, h3 { color: var(--gray-900); }
+        h2 { font-size: 20px; font-weight: 700; margin-bottom: 18px; }
 
-.assign-task-card{overflow-x:auto}
-.assign-task-card.past-date-lock .form-line{opacity:.48;pointer-events:none}
-.assign-task-card.past-date-lock .fld-btn button{cursor:not-allowed}
-.read-only-label{display:inline-flex;align-items:center;padding:5px 10px;border-radius:16px;background:#fff7ed;color:#9a3412;font-size:11px;font-weight:800;white-space:nowrap}
-.form-line{display:grid;grid-template-columns:80px 190px 130px 130px 90px 130px minmax(190px,1.25fr) minmax(190px,1.2fr);gap:8px;align-items:end;width:100%;min-width:1200px}
-.form-line .fld{display:flex;flex-direction:column;min-width:0;width:auto}
-.form-line .fld select,.form-line .fld input,.form-line .fld textarea,.form-line .fld .ct-trigger{margin:0;width:100%;min-width:0;min-height:46px;height:46px;padding:11px 12px;font-size:14px;line-height:22px}
-.form-line .fld textarea{box-sizing:border-box;width:100%;height:46px;min-height:46px;resize:vertical;overflow:auto}
-.form-line .fld label{min-height:20px;margin-bottom:6px}
-.fld-bench,.fld-court,.fld-list,.fld-operator,.fld-btn,.fld-section,.fld-remarks,.fld-casetype{grid-column:auto;min-width:0}
-.fld-casetype{position:relative;min-width:190px}
-.fld-btn button{width:100%;justify-content:center;padding:11px 8px;font-size:13px}
-.fld-remarks textarea{display:block;box-sizing:border-box;width:100%;min-width:0;height:46px;min-height:46px;padding:10px;border:1px solid var(--gray-300);border-radius:var(--radius);background:#fff;font-size:12px;resize:vertical;font-family:inherit;line-height:1.4}
-.fld-remarks textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,0.12)}
+        /* --- Forms & Inputs --- */
+        label {
+            display: block; font-size: 13px; font-weight: 700;
+            color: var(--gray-600); margin-bottom: 5px;
+            text-transform: uppercase; letter-spacing: .4px;
+        }
+        input, select, textarea {
+            width: 100%; padding: 12px 14px;
+            border: 1px solid var(--gray-300); border-radius: var(--radius);
+            background: #fff; color: var(--gray-800);
+            transition: border-color .2s, box-shadow .2s;
+            font-family: inherit; font-size: 15px;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none; border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        
+        /* --- Buttons --- */
+        button {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 12px 22px; border: none; border-radius: var(--radius);
+            font-weight: 700; cursor: pointer; transition: all .2s;
+            font-size: 15px;
+        }
+        button:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+        button:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+        
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-success { background: var(--success); color: #fff; }
+        .btn-success:hover { background: #047857; }
+        .btn-warning { background: var(--warning); color: #fff; }
+        .btn-warning:hover { background: #b45309; }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .btn-danger:hover { background: #b91c1c; }
+        .btn-muted { background: var(--gray-200); color: var(--gray-700); }
+        .btn-muted:hover { background: var(--gray-300); }
+        .btn-sm { padding: 7px 14px; font-size: 13px; }
+        .btn-outline {
+            background: transparent; border: 1px solid var(--gray-300);
+            color: var(--gray-700);
+        }
+        .btn-outline:hover { background: var(--gray-100); }
 
-.ct-dropdown{position:relative}
-.ct-trigger{width:100%;height:46px;padding:12px 14px;border:1px solid var(--gray-300);border-radius:var(--radius);background:#fff;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:space-between;color:var(--gray-800);transition:border-color .2s,box-shadow .2s;user-select:none}
-.ct-trigger:hover{border-color:var(--primary)}
-.ct-dropdown.open .ct-trigger{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
-.ct-text{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ct-text.placeholder{color:var(--gray-400)}
-.ct-arrow{font-size:12px;color:var(--gray-400);margin-left:8px}
-.ct-panel{display:none;position:fixed;top:0;left:0;width:min(920px,calc(100vw - 24px));min-width:min(300px,calc(100vw - 24px));max-width:calc(100vw - 24px);z-index:9999;background:#fff;border:1px solid var(--gray-300);border-radius:var(--radius);box-shadow:0 12px 32px rgba(0,0,0,.18);max-height:90px;overflow-x:auto;overflow-y:hidden;margin-top:4px;padding:5px;flex-flow:row nowrap;align-items:center;gap:4px;white-space:nowrap}
-.ct-dropdown.open .ct-panel{display:flex}
-.form-line .fld .ct-dropdown{display:block;position:relative;width:100%;min-width:0;height:auto;min-height:0;padding:0;border:0;box-shadow:none;overflow:visible;background:transparent}
-.form-line .fld .ct-trigger{box-sizing:border-box;display:flex;align-items:center;width:100%;min-width:0;height:46px;min-height:46px;padding:9px 10px;gap:6px;overflow:hidden;white-space:nowrap;border:1px solid var(--gray-300);border-radius:var(--radius);background:#fff;cursor:pointer}
-.form-line .fld .ct-text{display:block;min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:20px}
-.form-line .fld .ct-arrow{flex:0 0 auto;margin-left:2px}
-#courtPanel,#ctPanel{display:none;flex-flow:column nowrap;align-items:stretch;gap:2px;overflow-x:hidden;overflow-y:auto;white-space:normal;width:min(360px,calc(100vw - 24px));min-width:min(260px,calc(100vw - 24px));max-height:min(320px,calc(100vh - 24px));padding:6px;background:#fff;border:1px solid var(--gray-300);border-radius:8px;box-shadow:var(--shadow);box-sizing:border-box}
-.ct-dropdown.open #courtPanel,.ct-dropdown.open #ctPanel{display:flex}
-.ct-option{flex:0 0 auto;padding:9px 12px;cursor:pointer;font-size:13px;border-radius:6px;user-select:none;white-space:nowrap}
-.ct-option:hover{background:var(--gray-100)}
-.ct-option.selected{background:var(--primary);color:#fff;font-weight:700}
+        /* --- Header & Stats --- */
+        .top {
+            display: flex; justify-content: space-between;
+            align-items: center; gap: 16px; flex-wrap: wrap;
+        }
+        .header-title h1 { font-size: 26px; font-weight: 800; margin-bottom: 2px; }
+        .header-sub { font-size: 14px; color: var(--gray-500); }
+        
+        .stats {
+            display: grid; grid-template-columns: repeat(5, 1fr);
+            gap: 16px; margin-bottom: 20px;
+        }
+        .stat {
+            background: #fff; border: 1px solid var(--gray-200);
+            border-radius: var(--radius-lg); padding: 22px;
+            box-shadow: var(--shadow-sm); transition: transform .2s, box-shadow .2s;
+        }
+        .stat:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+        .stat-label {
+            font-size: 13px; font-weight: 600; color: var(--gray-500);
+            text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px;
+        }
+        .stat-value { font-size: 32px; font-weight: 800; color: var(--gray-900); }
+        .stat-total .stat-value { color: var(--gray-800); }
+        .stat-pending .stat-value { color: var(--warning); }
+        .stat-hold .stat-value { color: var(--purple); }
+        .stat-done .stat-value { color: var(--success); }
+        .stat-memo .stat-value { color: var(--primary); }
+        
+        .stat-icon {
+            width: 42px; height: 42px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 19px; margin-bottom: 12px;
+        }
+        .stat-total .stat-icon { background: var(--gray-100); color: var(--gray-600); }
+        .stat-pending .stat-icon { background: var(--warning-light); color: var(--warning); }
+        .stat-hold .stat-icon { background: var(--purple-light); color: var(--purple); }
+        .stat-done .stat-icon { background: var(--success-light); color: var(--success); }
+        .stat-memo .stat-icon { background: rgba(37, 99, 235, 0.1); color: var(--primary); }
 
-.warning-box{display:none;margin-top:12px;padding:14px 18px;background:var(--warning-light);border:1px solid var(--warning);border-radius:var(--radius);font-size:14px;color:#92400e}
-.warning-box.show{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.warning-box .warn-actions{display:flex;gap:8px;margin-left:auto}
-.date-section{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.date-section label{font-size:15px;font-weight:700;color:var(--gray-700);margin-bottom:0}
-.date-section input{width:auto;padding:10px 16px}
-.date-hint{font-size:13px;color:var(--gray-500);padding:5px 12px;background:var(--gray-100);border-radius:20px}
+        /* --- Task Assignment Form --- */
+        .assign-task-card { overflow-x: auto; }
+        .assign-task-card.past-date-lock .form-line { opacity: .48; pointer-events: none; }
+        .assign-task-card.past-date-lock .fld-btn button { cursor: not-allowed; }
+        
+        .read-only-label {
+            display: inline-flex; align-items: center; padding: 5px 10px;
+            border-radius: 16px; background: #fff7ed; color: #9a3412;
+            font-size: 11px; font-weight: 800; white-space: nowrap;
+        }
+        .form-line {
+            display: grid;
+            grid-template-columns: 80px 190px 130px 130px 90px 130px minmax(190px, 1.25fr) minmax(190px, 1.2fr);
+            gap: 8px; align-items: end; width: 100%; min-width: 1200px;
+        }
+        .form-line .fld { display: flex; flex-direction: column; min-width: 0; width: auto; }
+        .form-line .fld select, .form-line .fld input, 
+        .form-line .fld textarea, .form-line .fld .ct-trigger {
+            margin: 0; width: 100%; min-width: 0; min-height: 46px; height: 46px;
+            padding: 11px 12px; font-size: 14px; line-height: 22px;
+        }
+        .form-line .fld textarea {
+            box-sizing: border-box; resize: vertical; overflow: auto;
+        }
+        .form-line .fld label { min-height: 20px; margin-bottom: 6px; }
+        .fld-btn button { width: 100%; justify-content: center; padding: 11px 8px; font-size: 13px; }
+        .fld-remarks textarea {
+            display: block; box-sizing: border-box; width: 100%; min-width: 0;
+            height: 46px; min-height: 46px; padding: 10px;
+            border: 1px solid var(--gray-300); border-radius: var(--radius);
+            background: #fff; font-size: 12px; resize: vertical;
+            font-family: inherit; line-height: 1.4;
+        }
+        .fld-remarks textarea:focus {
+            outline: none; border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
 
-.task-select{width:17px;height:17px;cursor:pointer;accent-color:var(--primary)}
-.tablewrap{overflow:auto;border-radius:var(--radius);border:1px solid var(--gray-200);max-height:600px}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--gray-200);vertical-align:top}
-th{background:var(--gray-50);font-weight:700;color:var(--gray-600);font-size:12px;text-transform:uppercase;letter-spacing:.5px;position:sticky;top:0;z-index:2;white-space:nowrap}
-tbody tr:hover{background:var(--gray-50)}
-tbody tr:last-child td{border-bottom:none}
+        /* --- Custom Dropdowns (Case Type & Court) --- */
+        .ct-dropdown { position: relative; }
+        .ct-trigger {
+            width: 100%; height: 46px; padding: 12px 14px;
+            border: 1px solid var(--gray-300); border-radius: var(--radius);
+            background: #fff; cursor: pointer; font-size: 14px;
+            display: flex; align-items: center; justify-content: space-between;
+            color: var(--gray-800); transition: border-color .2s, box-shadow .2s;
+            user-select: none;
+        }
+        .ct-trigger:hover { border-color: var(--primary); }
+        .ct-dropdown.open .ct-trigger {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+        }
+        .ct-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ct-text.placeholder { color: var(--gray-400); }
+        .ct-arrow { font-size: 12px; color: var(--gray-400); margin-left: 8px; }
+        
+        .ct-panel {
+            display: none; position: fixed; top: 0; left: 0;
+            width: min(920px, calc(100vw - 24px));
+            min-width: min(300px, calc(100vw - 24px));
+            max-width: calc(100vw - 24px); z-index: 9999;
+            background: #fff; border: 1px solid var(--gray-300);
+            border-radius: var(--radius); box-shadow: 0 12px 32px rgba(0,0,0,.18);
+            max-height: 90px; overflow-x: auto; overflow-y: hidden;
+            margin-top: 4px; padding: 5px; flex-flow: row nowrap;
+            align-items: center; gap: 4px; white-space: nowrap;
+        }
+        .ct-dropdown.open .ct-panel { display: flex; }
+        
+        /* Specific overrides for form integration */
+        .form-line .fld .ct-dropdown {
+            display: block; position: relative; width: 100%; min-width: 0;
+            height: auto; min-height: 0; padding: 0; border: 0;
+            box-shadow: none; overflow: visible; background: transparent;
+        }
+        .form-line .fld .ct-trigger {
+            box-sizing: border-box; display: flex; align-items: center;
+            width: 100%; min-width: 0; height: 46px; min-height: 46px;
+            padding: 9px 10px; gap: 6px; overflow: hidden; white-space: nowrap;
+            border: 1px solid var(--gray-300); border-radius: var(--radius);
+            background: #fff; cursor: pointer;
+        }
+        .form-line .fld .ct-text {
+            display: block; min-width: 0; flex: 1 1 auto;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            line-height: 20px;
+        }
+        .form-line .fld .ct-arrow { flex: 0 0 auto; margin-left: 2px; }
+        
+        #courtPanel, #ctPanel {
+            display: none; flex-flow: column nowrap; align-items: stretch;
+            gap: 2px; overflow-x: hidden; overflow-y: auto; white-space: normal;
+            width: min(360px, calc(100vw - 24px));
+            min-width: min(260px, calc(100vw - 24px));
+            max-height: min(320px, calc(100vh - 24px));
+            padding: 6px; background: #fff; border: 1px solid var(--gray-300);
+            border-radius: 8px; box-shadow: var(--shadow); box-sizing: border-box;
+        }
+        .ct-dropdown.open #courtPanel, .ct-dropdown.open #ctPanel { display: flex; }
+        
+        .ct-option {
+            flex: 0 0 auto; padding: 9px 12px; cursor: pointer;
+            font-size: 13px; border-radius: 6px; user-select: none; white-space: nowrap;
+        }
+        .ct-option:hover { background: var(--gray-100); }
+        .ct-option.selected { background: var(--primary); color: #fff; font-weight: 700; }
 
-.badge{display:inline-flex;align-items:center;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:700;white-space:nowrap}
-.badge-r{background:var(--success-light);color:var(--success)}.badge-b{background:var(--danger-light);color:var(--danger)}
-.badge-pending{background:var(--warning-light);color:var(--warning)}.badge-hold{background:var(--purple-light);color:var(--purple)}
-.badge-done{background:var(--success-light);color:var(--success)}.badge-memo{background:rgba(37,99,235,0.1);color:var(--primary)}
-.badge-case{background:var(--gray-100);color:var(--gray-700);display:block;margin-bottom:3px;font-size:12px;padding:3px 8px;border-radius:4px}
-tr.memo-row{background:rgba(37,99,235,0.03)}
-tr.memo-done-row{background:var(--success-light)}
-.action{display:flex;gap:5px;flex-wrap:wrap}
-.message{font-size:14px;padding:8px 14px;border-radius:var(--radius)}
-.message:not(:empty){background:var(--gray-100);color:var(--gray-600)}
-.case-cell{display:flex;flex-direction:column;gap:2px;max-width:220px}
+        /* --- Warnings & Date Section --- */
+        .warning-box {
+            display: none; margin-top: 12px; padding: 14px 18px;
+            background: var(--warning-light); border: 1px solid var(--warning);
+            border-radius: var(--radius); font-size: 14px; color: #92400e;
+        }
+        .warning-box.show { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .warning-box .warn-actions { display: flex; gap: 8px; margin-left: auto; }
+        
+        .date-section {
+            display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+        }
+        .date-section label {
+            font-size: 15px; font-weight: 700; color: var(--gray-700); margin-bottom: 0;
+        }
+        .date-section input { width: auto; padding: 10px 16px; }
+        .date-hint {
+            font-size: 13px; color: var(--gray-500); padding: 5px 12px;
+            background: var(--gray-100); border-radius: 20px;
+        }
 
-#modal{position:fixed;inset:0;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px}
-.modalbox{background:#fff;width:min(1100px,96vw);max-height:92vh;overflow:auto;border-radius:var(--radius-lg);padding:32px;box-shadow:var(--shadow)}
-.report-controls{display:flex;gap:12px;align-items:end;margin-bottom:20px;padding:16px;background:var(--gray-50);border-radius:var(--radius);border:1px solid var(--gray-200);flex-wrap:wrap}
-.report-controls .field{flex:1;min-width:180px}.report-controls input,.report-controls select{width:100%}
-.report-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px}
-.report-card{padding:14px;background:var(--gray-50);border-radius:var(--radius);border:1px solid var(--gray-200)}
-.report-card h4{font-size:12px;margin-bottom:4px;color:var(--gray-700)}
-.report-card .count{font-size:24px;font-weight:800;color:var(--gray-900)}
+        /* --- Tables --- */
+        .task-select {
+            width: 17px; height: 17px; cursor: pointer; accent-color: var(--primary);
+        }
+        .tablewrap {
+            overflow: auto; border-radius: var(--radius);
+            border: 1px solid var(--gray-200); max-height: 600px;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td {
+            padding: 12px 14px; text-align: left;
+            border-bottom: 1px solid var(--gray-200); vertical-align: top;
+        }
+        th {
+            background: var(--gray-50); font-weight: 700; color: var(--gray-600);
+            font-size: 12px; text-transform: uppercase; letter-spacing: .5px;
+            position: sticky; top: 0; z-index: 2; white-space: nowrap;
+        }
+        tbody tr:hover { background: var(--gray-50); }
+        tbody tr:last-child td { border-bottom: none; }
 
-#holdReasonOverlay{position:fixed;inset:0;background:rgba(15,23,42,.78);backdrop-filter:blur(6px);z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px}
-#holdReasonBox{background:#fff;width:min(620px,96vw);border-radius:var(--radius-lg);padding:30px;box-shadow:var(--shadow)}
-#holdReasonBox h3{font-size:22px;margin-bottom:8px}
-#holdReasonBox p{color:var(--gray-500);font-size:13px;margin-bottom:16px}
-#holdReasonSelect{width:100%;padding:14px 16px;border:1px solid var(--gray-300);border-radius:var(--radius);font:600 14px Inter,system-ui,sans-serif;background:#fff;color:var(--gray-800);margin-bottom:20px}
-#holdReasonSelect:focus{outline:none;border-color:var(--purple);box-shadow:0 0 0 3px rgba(124,58,237,.12)}
-.hold-modal-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+        /* --- Badges & Status --- */
+        .badge {
+            display: inline-flex; align-items: center; padding: 5px 12px;
+            border-radius: 20px; font-size: 12px; font-weight: 700; white-space: nowrap;
+        }
+        .badge-r { background: var(--success-light); color: var(--success); }
+        .badge-b { background: var(--danger-light); color: var(--danger); }
+        .badge-pending { background: var(--warning-light); color: var(--warning); }
+        .badge-hold { background: var(--purple-light); color: var(--purple); }
+        .badge-done { background: var(--success-light); color: var(--success); }
+        .badge-memo { background: rgba(37, 99, 235, 0.1); color: var(--primary); }
+        .badge-case {
+            background: var(--gray-100); color: var(--gray-700);
+            display: block; margin-bottom: 3px; font-size: 12px;
+            padding: 3px 8px; border-radius: 4px;
+        }
+        tr.memo-row { background: rgba(37, 99, 235, 0.03); }
+        tr.memo-done-row { background: var(--success-light); }
+        
+        .action { display: flex; gap: 5px; flex-wrap: wrap; }
+        .message { font-size: 14px; padding: 8px 14px; border-radius: var(--radius); }
+        .message:not(:empty) { background: var(--gray-100); color: var(--gray-600); }
+        .case-cell { display: flex; flex-direction: column; gap: 2px; max-width: 220px; }
 
-.space-card{background:linear-gradient(135deg, #667eea 0%, #764ba2 100%);color:white;border:none;transition:background 0.5s}
-.space-card.status-warning{background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%)}
-.space-card.status-critical{background:linear-gradient(135deg, #dc2626 0%, #991b1b 100%)}
-.space-card h2{color:white}
-.space-grid{display:grid;grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));gap:16px;margin-bottom:12px}
-.space-stat-label{font-size:12px;opacity:0.85;margin-bottom:4px}
-.space-stat-value{font-size:22px;font-weight:800}
-.space-progress{background:rgba(255,255,255,0.2);border-radius:10px;height:24px;overflow:hidden;margin:12px 0}
-.space-progress-bar{height:100%;transition:width 0.5s;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:white}
-.space-details{display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px;font-size:13px;margin-top:12px}
+        /* --- Modals --- */
+        #modal {
+            position: fixed; inset: 0; background: rgba(15, 23, 42, .6);
+            backdrop-filter: blur(4px); z-index: 10000;
+            display: flex; align-items: center; justify-content: center; padding: 20px;
+        }
+        .modalbox {
+            background: #fff; width: min(1100px, 96vw); max-height: 92vh;
+            overflow: auto; border-radius: var(--radius-lg); padding: 32px;
+            box-shadow: var(--shadow);
+        }
+        .report-controls {
+            display: flex; gap: 12px; align-items: end; margin-bottom: 20px;
+            padding: 16px; background: var(--gray-50);
+            border-radius: var(--radius); border: 1px solid var(--gray-200);
+            flex-wrap: wrap;
+        }
+        .report-controls .field { flex: 1; min-width: 180px; }
+        .report-controls input, .report-controls select { width: 100%; }
+        
+        .report-summary {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px; margin-bottom: 16px;
+        }
+        .report-card {
+            padding: 14px; background: var(--gray-50);
+            border-radius: var(--radius); border: 1px solid var(--gray-200);
+        }
+        .report-card h4 { font-size: 12px; margin-bottom: 4px; color: var(--gray-700); }
+        .report-card .count { font-size: 24px; font-weight: 800; color: var(--gray-900); }
 
-@media print{
-  body *{visibility:hidden}
-  #printReport,#printReport *{visibility:visible}
-  #printReport{display:block!important;position:absolute;left:0;top:0;width:100%;padding:15px;margin:0;border:none;box-shadow:none;background:#fff}
-  #printReport h1{font-size:18px;margin-bottom:6px;color:#000;text-align:center}
-  #printReport p{font-size:12px;margin-bottom:10px;color:#333;text-align:center}
-  #printReport table{width:100%;border-collapse:collapse;font-size:9px;margin-bottom:10px}
-  #printReport table th,#printReport table td{padding:5px 6px;border:1px solid #999;text-align:left;vertical-align:top}
-  #printReport table th{background:#eee!important;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  @page{margin:8mm;size:landscape}
-}
-@media(max-width:1200px){.assign-task-card{overflow-x:auto}.form-line{min-width:1050px;gap:7px}}
-@media(max-width:600px){.form-line{min-width:1050px;gap:7px}.stats{grid-template-columns:repeat(2,1fr)}.card{padding:18px}}
-</style>
+        #holdReasonOverlay {
+            position: fixed; inset: 0; background: rgba(15, 23, 42, .78);
+            backdrop-filter: blur(6px); z-index: 100000;
+            display: flex; align-items: center; justify-content: center; padding: 20px;
+        }
+        #holdReasonBox {
+            background: #fff; width: min(620px, 96vw);
+            border-radius: var(--radius-lg); padding: 30px; box-shadow: var(--shadow);
+        }
+        #holdReasonBox h3 { font-size: 22px; margin-bottom: 8px; }
+        #holdReasonBox p { color: var(--gray-500); font-size: 13px; margin-bottom: 16px; }
+        #holdReasonSelect {
+            width: 100%; padding: 14px 16px; border: 1px solid var(--gray-300);
+            border-radius: var(--radius); font: 600 14px Inter, system-ui, sans-serif;
+            background: #fff; color: var(--gray-800); margin-bottom: 20px;
+        }
+        #holdReasonSelect:focus {
+            outline: none; border-color: var(--purple);
+            box-shadow: 0 0 0 3px rgba(124, 58, 237, .12);
+        }
+        .hold-modal-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+
+        /* --- Space Status Card --- */
+        .space-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; border: none; transition: background 0.5s;
+        }
+        .space-card.status-warning { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
+        .space-card.status-critical { background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); }
+        .space-card h2 { color: white; }
+        .space-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px; margin-bottom: 12px;
+        }
+        .space-stat-label { font-size: 12px; opacity: 0.85; margin-bottom: 4px; }
+        .space-stat-value { font-size: 22px; font-weight: 800; }
+        .space-progress {
+            background: rgba(255, 255, 255, 0.2); border-radius: 10px;
+            height: 24px; overflow: hidden; margin: 12px 0;
+        }
+        .space-progress-bar {
+            height: 100%; transition: width 0.5s;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 12px; color: white;
+        }
+        .space-details {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px; font-size: 13px; margin-top: 12px;
+        }
+
+        /* --- Print Styles --- */
+        @media print {
+            body * { visibility: hidden; }
+            #printReport, #printReport * { visibility: visible; }
+            #printReport {
+                display: block !important; position: absolute;
+                left: 0; top: 0; width: 100%; padding: 15px;
+                margin: 0; border: none; box-shadow: none; background: #fff;
+            }
+            #printReport h1 {
+                font-size: 18px; margin-bottom: 6px;
+                color: #000; text-align: center;
+            }
+            #printReport p {
+                font-size: 12px; margin-bottom: 10px;
+                color: #333; text-align: center;
+            }
+            #printReport table {
+                width: 100%; border-collapse: collapse;
+                font-size: 9px; margin-bottom: 10px;
+            }
+            #printReport table th, #printReport table td {
+                padding: 5px 6px; border: 1px solid #999;
+                text-align: left; vertical-align: top;
+            }
+            #printReport table th {
+                background: #eee !important; font-weight: 700;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+            }
+            @page { margin: 8mm; size: landscape; }
+        }
+
+        /* --- Responsive --- */
+        @media(max-width: 1200px) {
+            .assign-task-card { overflow-x: auto; }
+            .form-line { min-width: 1050px; gap: 7px; }
+        }
+        @media(max-width: 600px) {
+            .form-line { min-width: 1050px; gap: 7px; }
+            .stats { grid-template-columns: repeat(2, 1fr); }
+            .card { padding: 18px; }
+        }
+    </style>
 </head>
 
 <body>
@@ -239,7 +515,7 @@ tr.memo-done-row{background:var(--success-light)}
 <div class="card space-card" id="spaceStatusCard">
   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:20px;">
     <div style="flex:1; min-width:300px;">
-      <h2 style="margin-bottom:12px; font-size:22px;">📊 Database Usage & Backup Status</h2>
+      <h2 style="margin-bottom:12px; font-size:22px;">📊 Database Space Status</h2>
       <div id="spaceStatusContent" style="font-size:14px;">Loading space information...</div>
     </div>
     <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -335,7 +611,7 @@ tr.memo-done-row{background:var(--success-light)}
     <div style="margin-bottom:16px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Auto Backup Enabled</label><select id="cfgAutoBackup" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"><option value="true">Yes - Automatic</option><option value="false">No - Manual Only</option></select></div>
     <div style="margin-bottom:16px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Backup Interval (Days)</label><input id="cfgBackupInterval" type="number" min="7" max="90" value="30" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"></div>
     <div style="margin-bottom:16px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Retention Period (Months)</label><input id="cfgRetentionMonths" type="number" min="1" max="24" value="4" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"></div>
-    <div style="margin-bottom:16px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Database Monitoring Threshold (MB)</label><input id="cfgMaxSize" type="number" min="100" max="10000" value="450" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"><small style="display:block;margin-top:5px;color:#666;">This is your custom alert threshold, not the Supabase plan/storage quota.</small></div>
+    <div style="margin-bottom:16px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Max Database Size (MB)</label><input id="cfgMaxSize" type="number" min="100" max="1000" value="450" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"></div>
     <div style="margin-bottom:16px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Warning Threshold (MB)</label><input id="cfgWarningThreshold" type="number" min="10" max="100" value="50" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"></div>
     <div style="margin-bottom:20px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Critical Threshold (MB)</label><input id="cfgCriticalThreshold" type="number" min="5" max="50" value="20" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"></div>
     <div style="display:flex; gap:10px; justify-content:flex-end;"><button class="btn-muted" onclick="closeSpaceConfig()">Cancel</button><button class="btn-primary" onclick="saveSpaceConfig()">💾 Save Configuration</button></div>
@@ -480,7 +756,7 @@ function syncPastDateControls(){
   if(notice){
     notice.style.display = past ? "block" : "none";
     notice.textContent = past
-      ? "🔒 यह पुरानी तारीख है। इस तारीख के कार्य केवल देखे जा सकते हैं; नया कार्य देना या किसी कार्य में बदलाव करना प्रतिबंधित है।"
+      ? "🔒 This is a past date. Tasks for this date are view-only; assigning new tasks or modifying existing ones is restricted."
       : "";
   }
 }
@@ -578,7 +854,7 @@ async function loadManagedOperators() {
 
 /* ===================================================== TASK CREATION & RENDERING ===================================================== */
 async function createTask(){
-  if(isPastDate()){ alert("पुरानी तारीख पर नया कार्य assign नहीं किया जा सकता।"); return; }
+  if(isPastDate()){ alert("Cannot assign new tasks to a past date."); return; }
   hideWarning(); const bench = $("benchType").value, courts = [...selectedCourts], listType = $("listType").value, assigned = $("operatorSelect").value;
   if(!assigned){ if(courts.length > 1){ alert("Please select one court for Admin Memo."); return; } await submitTask(); return; }
   if(!bench){ alert("Select Bench."); return; } if(courts.length === 0){ alert("Select Court."); return; }
@@ -594,7 +870,7 @@ async function createTask(){
 }
 async function forceCreateTask(){ hideWarning(); await submitTask(); }
 async function submitTask(courtValues = null, skippedDuplicates = []){
-  if(isPastDate()){ $("taskMsg").textContent = "पुरानी तारीख पर कार्य assign करना प्रतिबंधित है।"; return; }
+  if(isPastDate()){ $("taskMsg").textContent = "Assigning tasks to past dates is restricted."; return; }
   $("taskMsg").textContent = "Saving...";
   try{
     const assigned = operatorOptionValue($("operatorSelect").value), bench = $("benchType").value, caseTypes = [...selectedCaseTypes];
@@ -681,7 +957,7 @@ function toggleTaskSelection(id, checked) {
   if (selectAllCb) selectAllCb.checked = allBoxes.length > 0 && allBoxes.length === checkedBoxes.length;
 }
 async function bulkDeleteTasks() {
-  if(isPastDate()){ alert("पुरानी तारीख के कार्य delete नहीं किए जा सकते।"); return; }
+  if(isPastDate()){ alert("Tasks from past dates cannot be deleted."); return; }
   if (selectedTaskIds.size === 0) { alert("Please select at least one task."); return; }
   const reason = prompt(`Delete ${selectedTaskIds.size} task(s)?\nReason:`); if (!reason?.trim()) { alert("Cancelled."); return; }
   if (!confirm(`Confirm delete ${selectedTaskIds.size} task(s)?`)) return;
@@ -694,9 +970,9 @@ async function bulkDeleteTasks() {
   alert(`Done:\nSuccess: ${successCount}\nFailed: ${failCount}`); await refreshAll();
 }
 
-async function toggleMemo(id,done){ if(isPastDate()){ alert("पुरानी तारीख के कार्य में बदलाव प्रतिबंधित है।"); return; } try{ await taskApi({action:"memo_done", task_id:Number(id), done}); await refreshAll(); }catch(e){ alert(e.message); } }
+async function toggleMemo(id,done){ if(isPastDate()){ alert("Modifications to past date tasks are restricted."); return; } try{ await taskApi({action:"memo_done", task_id:Number(id), done}); await refreshAll(); }catch(e){ alert(e.message); } }
 async function reassign(id){
-  if(isPastDate()){ alert("पुरानी तारीख के कार्य reassign नहीं किए जा सकते।"); return; }
+  if(isPastDate()){ alert("Tasks from past dates cannot be reassigned."); return; }
   const task = tasks.find(t => t.id === id); if(!task){ alert("Task not found"); return; }
   const names = operators.map(o => `${o.full_name} [${o.id}]`).join("\n"), answer = prompt("REASSIGN\n\n" + names + "\n\nEnter Operator ID:");
   const n = Number(answer); if(!Number.isInteger(n)) return;
@@ -705,10 +981,10 @@ async function reassign(id){
 
 let pendingHoldTaskId = null;
 function initHoldReasons(){ const sel = $("holdReasonSelect"); sel.innerHTML = `<option value="">— Select Hold Reason —</option>` + HOLD_REASONS.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join(""); }
-function openHoldReason(id){ if(isPastDate()){ alert("पुरानी तारीख के कार्य में बदलाव प्रतिबंधित है।"); return; } pendingHoldTaskId = Number(id); $("holdReasonTaskLabel").textContent = "Task #" + id; $("holdReasonSelect").value = ""; $("holdReasonOverlay").classList.remove("hidden"); }
+function openHoldReason(id){ if(isPastDate()){ alert("Modifications to past date tasks are restricted."); return; } pendingHoldTaskId = Number(id); $("holdReasonTaskLabel").textContent = "Task #" + id; $("holdReasonSelect").value = ""; $("holdReasonOverlay").classList.remove("hidden"); }
 function cancelHoldReason(){ pendingHoldTaskId = null; $("holdReasonOverlay").classList.add("hidden"); }
 async function confirmHoldReason(){
-  if(isPastDate()){ alert("पुरानी तारीख के कार्य में बदलाव प्रतिबंधित है।"); return; }
+  if(isPastDate()){ alert("Modifications to past date tasks are restricted."); return; }
   const id = pendingHoldTaskId, reason = $("holdReasonSelect").value.trim(); if(!id || !reason){ alert("Select reason."); return; }
   try{ 
     // ✅ FIX: Send both 'reason' and 'hold_reason' to ensure backend saves it correctly regardless of expected field name
@@ -717,9 +993,9 @@ async function confirmHoldReason(){
     await refreshAll(); 
   }catch(e){ alert("Hold failed: " + e.message); }
 }
-async function resumeTask(id){ if(isPastDate()){ alert("पुरानी तारीख के कार्य में बदलाव प्रतिबंधित है।"); return; } if(!confirm("Resume?")) return; try{ await taskApi({action:"resume", task_id:id}); await refreshAll(); }catch(e){ alert(e.message); } }
+async function resumeTask(id){ if(isPastDate()){ alert("Modifications to past date tasks are restricted."); return; } if(!confirm("Resume?")) return; try{ await taskApi({action:"resume", task_id:id}); await refreshAll(); }catch(e){ alert(e.message); } }
 async function deleteTask(id){
-  if(isPastDate()){ alert("पुरानी तारीख के कार्य delete नहीं किए जा सकते।"); return; }
+  if(isPastDate()){ alert("Tasks from past dates cannot be deleted."); return; }
   const reason = prompt(`Delete Task #${id}?\nReason:`); if(!reason?.trim()){ alert("Cancelled."); return; } if(!confirm(`Confirm delete #${id}?`)) return;
   try{ const task = tasks.find(t => t.id === id); await taskApi({action:"delete", task_id:id, reason:reason.trim()}); if(task) saveDeletedTask(task, reason.trim()); await refreshAll(); }catch(e){ alert("Delete failed: " + e.message); }
 }
@@ -1163,82 +1439,33 @@ async function checkOperatorBeforeDelete() {
 /* ===================================================== SPACE STATUS MANAGEMENT ===================================================== */
 let spaceStatusInterval = null, lastSpaceConfig = null;
 async function loadSpaceStatus() {
-  const content = $("spaceStatusContent");
-  if (!content) return;
   try {
-    content.textContent = "Loading live database information...";
     const { data, error } = await sb.functions.invoke("space-monitor", { body: { action: "get_status" } });
-    if (error) throw error;
-    if (!data || data.success !== true || !data.space || !data.config) {
-      throw new Error(data?.error || "Invalid response from space-monitor.");
-    }
-    lastSpaceConfig = data.config;
-    updateSpaceStatusUI(data);
-  } catch (error) {
-    console.error("Space status failed:", error);
-    content.innerHTML = `<div style="opacity:.95">❌ Database status could not be verified: ${esc(error.message || "Unknown error")}</div><div style="margin-top:6px;font-size:12px;">Check the space-monitor Edge Function and its database permissions.</div>`;
-  }
+    if (error) throw error; if (!data.success) throw new Error(data.error);
+    lastSpaceConfig = data.config; updateSpaceStatusUI(data);
+  } catch (error) { console.error("Space status failed:", error); $("spaceStatusContent").innerHTML = `<div style="opacity:0.9">❌ Space monitor is not running. Please deploy Edge Function 'space-monitor'.</div>`; }
 }
-
 function updateSpaceStatusUI(data) {
-  const space = data.space || {};
-  const config = data.config || {};
-  const stats = space.stats || {};
-  const lastBackup = data.last_backup || {};
-  const currentSize = Number(space.current_size_mb);
-  const monitoringLimit = Number(space.max_size_mb);
-  const remaining = Number(space.remaining_mb);
-  const usage = Number(space.usage_percentage);
-  const tasksCount = Number(stats.tasks_count);
-  const taskTableSize = Number(stats.tasks_table_size_mb);
-  const activeOperators = Number(stats.operators_count);
-
-  if (![currentSize, monitoringLimit, remaining, usage].every(Number.isFinite) || monitoringLimit <= 0) {
-    throw new Error("Database size metrics are missing or invalid.");
-  }
-
-  const statusColors = {
-    healthy: { bar: "#10b981", icon: "✅", text: "Healthy" },
-    warning: { bar: "#fbbf24", icon: "⚠️", text: "Warning" },
-    critical: { bar: "#fca5a5", icon: "🚨", text: "Critical" }
-  };
-  const status = statusColors[String(space.status || "").toLowerCase()] || statusColors.healthy;
-  const card = $("spaceStatusCard");
-  card.classList.remove("status-warning", "status-critical");
-  if (String(space.status).toLowerCase() === "warning") card.classList.add("status-warning");
-  if (String(space.status).toLowerCase() === "critical") card.classList.add("status-critical");
-
-  const lastBackupText = lastBackup.timestamp
-    ? new Date(lastBackup.timestamp).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
-    : "No successful backup recorded";
-  const backupCountText = Number.isFinite(Number(lastBackup.tasks_backed_up))
-    ? ` (${Number(lastBackup.tasks_backed_up).toLocaleString("en-IN")} tasks)` : "";
-  const usageWidth = Math.max(0, Math.min(100, usage));
-  const checkedAt = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
-  const autoText = config.auto_backup_enabled
-    ? `Enabled — every ${Number(config.backup_interval_days) || "—"} days`
-    : "Disabled";
-
+  const space = data.space, config = data.config, lastBackup = data.last_backup;
+  const statusColors = { healthy: { bar: '#10b981', icon: '✅', text: 'Healthy' }, warning: { bar: '#fbbf24', icon: '⚠️', text: 'Warning' }, critical: { bar: '#fca5a5', icon: '🚨', text: 'Critical' } };
+  const status = statusColors[space.status] || statusColors.healthy;
+  const card = $("spaceStatusCard"); card.classList.remove('status-warning', 'status-critical');
+  if (space.status === 'warning') card.classList.add('status-warning'); if (space.status === 'critical') card.classList.add('status-critical');
+  const lastBackupText = lastBackup?.timestamp ? new Date(lastBackup.timestamp).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Never';
   $("spaceStatusContent").innerHTML = `
     <div class="space-grid">
-      <div><div class="space-stat-label">Actual Database Size</div><div class="space-stat-value">${currentSize.toFixed(2)} MB</div></div>
-      <div><div class="space-stat-label">Monitoring Threshold</div><div class="space-stat-value">${monitoringLimit.toFixed(0)} MB</div></div>
-      <div><div class="space-stat-label">Headroom to Threshold</div><div class="space-stat-value">${Math.max(0, remaining).toFixed(2)} MB</div></div>
-      <div><div class="space-stat-label">Usage vs Threshold</div><div class="space-stat-value">${usage.toFixed(2)}%</div></div>
+      <div><div class="space-stat-label">Current Size</div><div class="space-stat-value">${space.current_size_mb} MB</div></div>
+      <div><div class="space-stat-label">Max Limit</div><div class="space-stat-value">${space.max_size_mb} MB</div></div>
+      <div><div class="space-stat-label">Space Left</div><div class="space-stat-value">${space.remaining_mb} MB</div></div>
+      <div><div class="space-stat-label">Days Remaining</div><div class="space-stat-value">${space.days_remaining} days</div></div>
       <div><div class="space-stat-label">Status</div><div class="space-stat-value">${status.icon} ${status.text}</div></div>
     </div>
-    <div class="space-progress"><div class="space-progress-bar" style="background:${status.bar}; width:${usageWidth}%;">${usage.toFixed(2)}% of monitoring threshold</div></div>
+    <div class="space-progress"><div class="space-progress-bar" style="background:${status.bar}; width:${space.usage_percentage}%;">${space.usage_percentage}% Used</div></div>
     <div class="space-details">
-      <div>📋 Tasks: <b>${Number.isFinite(tasksCount) ? tasksCount.toLocaleString("en-IN") : "—"}</b></div>
-      <div>💾 Tasks table size: <b>${Number.isFinite(taskTableSize) ? taskTableSize.toFixed(2) + " MB" : "—"}</b></div>
-      <div>👥 Active ACL operators: <b>${Number.isFinite(activeOperators) ? activeOperators.toLocaleString("en-IN") : "—"}</b></div>
-      <div>⏰ Last successful backup: <b>${esc(lastBackupText + backupCountText)}</b></div>
-      <div>🔄 Automatic backup: <b>${esc(autoText)}</b></div>
-      <div>🗓️ Retention period: <b>${Number(config.retention_months) || "—"} month(s)</b></div>
-      <div>🔎 Last checked: <b>${esc(checkedAt)} IST</b></div>
-    </div>
-    <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.14);font-size:12px;line-height:1.5;">
-      Note: “Monitoring Threshold” is a custom limit configured for this dashboard; it is not the actual Supabase plan quota. Remaining days are intentionally not estimated because a reliable database growth-rate history is not available.
+      <div>📋 Tasks: <b>${space.stats.tasks_count}</b> (${space.stats.tasks_table_size_mb} MB)</div>
+      <div>👥 Operators: <b>${space.stats.operators_count}</b></div>
+      <div>⏰ Last Backup: <b>${lastBackupText}</b></div>
+      <div>🔄 Auto: <b>${config.auto_backup_enabled ? 'Every ' + config.backup_interval_days + ' days' : 'Disabled'}</b></div>
     </div>`;
 }
 function openSpaceConfig() {
@@ -1252,24 +1479,10 @@ function openSpaceConfig() {
 function closeSpaceConfig() { $("spaceConfigModal").classList.add("hidden"); }
 async function saveSpaceConfig() {
   try {
-    const config = {
-      auto_backup_enabled: $("cfgAutoBackup").value === "true",
-      backup_interval_days: Number($("cfgBackupInterval").value),
-      retention_months: Number($("cfgRetentionMonths").value),
-      max_database_size_mb: Number($("cfgMaxSize").value),
-      warning_threshold_mb: Number($("cfgWarningThreshold").value),
-      critical_threshold_mb: Number($("cfgCriticalThreshold").value)
-    };
-    if (!Number.isInteger(config.backup_interval_days) || config.backup_interval_days < 7 || config.backup_interval_days > 90) throw new Error("Backup interval must be between 7 and 90 days.");
-    if (!Number.isInteger(config.retention_months) || config.retention_months < 1 || config.retention_months > 24) throw new Error("Retention must be between 1 and 24 months.");
-    if (!Number.isInteger(config.max_database_size_mb) || config.max_database_size_mb < 100) throw new Error("Monitoring threshold must be at least 100 MB.");
-    if (!Number.isInteger(config.warning_threshold_mb) || !Number.isInteger(config.critical_threshold_mb) || config.critical_threshold_mb < 1 || config.warning_threshold_mb <= config.critical_threshold_mb || config.warning_threshold_mb >= config.max_database_size_mb) throw new Error("Thresholds must satisfy: Critical < Warning < Monitoring Threshold.");
+    const config = { auto_backup_enabled: $("cfgAutoBackup").value === 'true', backup_interval_days: parseInt($("cfgBackupInterval").value), retention_months: parseInt($("cfgRetentionMonths").value), max_database_size_mb: parseInt($("cfgMaxSize").value), warning_threshold_mb: parseInt($("cfgWarningThreshold").value), critical_threshold_mb: parseInt($("cfgCriticalThreshold").value) };
     const { data, error } = await sb.functions.invoke("space-monitor", { body: { action: "update_config", ...config } });
-    if (error) throw error;
-    if (!data || data.success !== true) throw new Error(data?.error || "Configuration update failed.");
-    alert("✅ Configuration saved!");
-    closeSpaceConfig();
-    await loadSpaceStatus();
+    if (error) throw error; if (!data.success) throw new Error(data.error);
+    alert("✅ Configuration saved!"); closeSpaceConfig(); await loadSpaceStatus();
   } catch (error) { alert("❌ Save failed: " + error.message); }
 }
 async function triggerManualBackup() {
