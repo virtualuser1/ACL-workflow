@@ -59,6 +59,9 @@ button:disabled{opacity:.6;cursor:not-allowed;transform:none}
 .stat-total .stat-icon{background:var(--gray-100);color:var(--gray-600)}.stat-pending .stat-icon{background:var(--warning-light);color:var(--warning)}.stat-hold .stat-icon{background:var(--purple-light);color:var(--purple)}.stat-done .stat-icon{background:var(--success-light);color:var(--success)}.stat-memo .stat-icon{background:rgba(37,99,235,0.1);color:var(--primary)}
 
 .assign-task-card{overflow-x:auto}
+.assign-task-card.past-date-lock .form-line{opacity:.48;pointer-events:none}
+.assign-task-card.past-date-lock .fld-btn button{cursor:not-allowed}
+.read-only-label{display:inline-flex;align-items:center;padding:5px 10px;border-radius:16px;background:#fff7ed;color:#9a3412;font-size:11px;font-weight:800;white-space:nowrap}
 .form-line{display:grid;grid-template-columns:80px 190px 130px 130px 90px 130px minmax(190px,1.25fr) minmax(190px,1.2fr);gap:8px;align-items:end;width:100%;min-width:1200px}
 .form-line .fld{display:flex;flex-direction:column;min-width:0;width:auto}
 .form-line .fld select,.form-line .fld input,.form-line .fld textarea,.form-line .fld .ct-trigger{margin:0;width:100%;min-width:0;min-height:46px;height:46px;padding:11px 12px;font-size:14px;line-height:22px}
@@ -248,7 +251,7 @@ tr.memo-done-row{background:var(--success-light)}
 
 <div class="card" style="padding:18px 28px">
   <div class="date-section">
-    <label>📅 Working Date:</label><input id="workDate" type="date" onchange="refreshAll()">
+    <label>📅 Working Date:</label><input id="workDate" type="date" onchange="onWorkDateChange()">
     <span class="date-hint">Selected date tasks only</span>
   </div>
 </div>
@@ -261,7 +264,7 @@ tr.memo-done-row{background:var(--success-light)}
   <div class="stat stat-memo"><div class="stat-icon">📝</div><div class="stat-label">Admin</div><div class="stat-value" id="memoCount">0</div></div>
 </div>
 
-<div class="card no-print assign-task-card" style="padding:22px 28px">
+<div class="card no-print assign-task-card" id="assignTaskCard" style="padding:22px 28px">
   <h2>Assign New Task</h2>
   <div class="form-line">
     <div class="fld fld-bench"><label>Bench</label><select id="benchType"><option value="R" selected>Regular</option><option value="B">Broken</option></select></div>
@@ -285,6 +288,7 @@ tr.memo-done-row{background:var(--success-light)}
       </div>
     </div>
   </div>
+  <div id="pastDateNotice" class="message" style="display:none;margin-top:10px;background:#fff7ed;color:#9a3412;border:1px solid #fdba74;font-weight:700"></div>
   <div id="taskMsg" class="message" style="margin-top:8px"></div>
   <div class="warning-box" id="duplicateWarning"><span>⚠️</span><span id="duplicateMsg"></span><div class="warn-actions"><button class="btn-sm btn-warning" onclick="forceCreateTask()">Assign Anyway</button><button class="btn-sm btn-muted" onclick="hideWarning()">Cancel</button></div></div>
 </div>
@@ -454,6 +458,32 @@ function esc(v){ return String(v ?? "").replaceAll("&","&amp;").replaceAll("<","
 function dt(v){ return v ? new Date(v).toLocaleString("en-IN", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"}) : "—"; }
 function todayIST(){ return new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Kolkata", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date()); }
 function selectedDate(){ return $("workDate").value || todayIST(); }
+function isPastDate(date = selectedDate()){ return Boolean(date && date < todayIST()); }
+function onWorkDateChange(){
+  selectedTaskIds.clear();
+  const selectAll = $("selectAllTasks");
+  if(selectAll) selectAll.checked = false;
+  syncPastDateControls();
+  refreshAll();
+}
+function syncPastDateControls(){
+  const past = isPastDate();
+  const card = $("assignTaskCard");
+  if(card) card.classList.toggle("past-date-lock", past);
+  const assignButton = card?.querySelector('button[onclick="createTask()"]');
+  if(assignButton) assignButton.disabled = past;
+  const bulkDeleteButton = document.querySelector('button[onclick="bulkDeleteTasks()"]');
+  if(bulkDeleteButton) bulkDeleteButton.disabled = past;
+  const selectAll = $("selectAllTasks");
+  if(selectAll) selectAll.disabled = past;
+  const notice = $("pastDateNotice");
+  if(notice){
+    notice.style.display = past ? "block" : "none";
+    notice.textContent = past
+      ? "🔒 यह पुरानी तारीख है। इस तारीख के कार्य केवल देखे जा सकते हैं; नया कार्य देना या किसी कार्य में बदलाव करना प्रतिबंधित है।"
+      : "";
+  }
+}
 function filterByDate(list){
   const sel = selectedDate();
   return list.filter(t => {
@@ -548,6 +578,7 @@ async function loadManagedOperators() {
 
 /* ===================================================== TASK CREATION & RENDERING ===================================================== */
 async function createTask(){
+  if(isPastDate()){ alert("पुरानी तारीख पर नया कार्य assign नहीं किया जा सकता।"); return; }
   hideWarning(); const bench = $("benchType").value, courts = [...selectedCourts], listType = $("listType").value, assigned = $("operatorSelect").value;
   if(!assigned){ if(courts.length > 1){ alert("Please select one court for Admin Memo."); return; } await submitTask(); return; }
   if(!bench){ alert("Select Bench."); return; } if(courts.length === 0){ alert("Select Court."); return; }
@@ -563,6 +594,7 @@ async function createTask(){
 }
 async function forceCreateTask(){ hideWarning(); await submitTask(); }
 async function submitTask(courtValues = null, skippedDuplicates = []){
+  if(isPastDate()){ $("taskMsg").textContent = "पुरानी तारीख पर कार्य assign करना प्रतिबंधित है।"; return; }
   $("taskMsg").textContent = "Saving...";
   try{
     const assigned = operatorOptionValue($("operatorSelect").value), bench = $("benchType").value, caseTypes = [...selectedCaseTypes];
@@ -583,6 +615,7 @@ async function submitTask(courtValues = null, skippedDuplicates = []){
 }
 
 async function refreshAll(){
+  syncPastDateControls();
   if(busy) return; busy = true;
   try{ $("dateLabel").textContent = selectedDate(); const j = await taskApi({action:"all_tasks", date:selectedDate()}); tasks = filterByDate(j.tasks || []); renderTasks(); }
   catch(e){ console.error(e); if(/session expired/i.test(e.message)) location.reload(); } finally{ busy = false; }
@@ -615,7 +648,7 @@ function renderTasks(){
     }
 
     const reasonDisplay = displayReason ? `<span style="color:var(--purple); font-weight:700; font-size:12px;">⏸ ${esc(displayReason)}</span>` : '<span style="color:var(--gray-400)">—</span>';
-    const isPending = status === "pending", showCheckbox = !memo && isPending;
+    const isPending = status === "pending", readOnly = isPastDate(), showCheckbox = !readOnly && !memo && isPending;
 
     return `<tr class="${rc}">
       <td class="no-print">${showCheckbox ? `<input class="task-select task-row-select" type="checkbox" data-task-id="${Number(t.id)}" ${selectedTaskIds.has(Number(t.id)) ? "checked" : ""} onchange="toggleTaskSelection(${Number(t.id)}, this.checked)">` : '<span style="color:var(--gray-400)">—</span>'}</td>
@@ -624,11 +657,13 @@ function renderTasks(){
       <td>${reasonDisplay}</td><td><div class="case-cell">${caseBadges}</div></td><td>${statusBadge}</td>
       <td style="white-space:nowrap;font-size:12px">${dt(t.assigned_time)}</td><td style="white-space:nowrap;font-size:12px">${dt(t.completed_time)}</td>
       <td class="no-print"><div class="action">
-        ${memo ? `<button class="btn-sm ${green ? "btn-muted" : "btn-success"}" onclick="toggleMemo(${t.id},${!green})">${green ? "↩" : "✓"}</button>` : ""}
-        ${status !== "done" ? `<button class="btn-sm btn-outline" onclick="reassign(${t.id})" title="Reassign">Re</button>` : ""}
-        ${!memo && status === "hold" ? `<button class="btn-sm btn-success" onclick="resumeTask(${t.id})">▶</button>` : ""}
-        ${!memo && status === "pending" ? `<button class="btn-sm btn-warning" onclick="openHoldReason(${t.id})">⏸</button>` : ""}
-        <button class="btn-sm btn-danger" onclick="deleteTask(${t.id})">✕</button>
+        ${readOnly ? '<span class="read-only-label">READ ONLY</span>' : `
+          ${memo ? `<button class="btn-sm ${green ? "btn-muted" : "btn-success"}" onclick="toggleMemo(${t.id},${!green})">${green ? "↩" : "✓"}</button>` : ""}
+          ${status !== "done" ? `<button class="btn-sm btn-outline" onclick="reassign(${t.id})" title="Reassign">Re</button>` : ""}
+          ${!memo && status === "hold" ? `<button class="btn-sm btn-success" onclick="resumeTask(${t.id})">▶</button>` : ""}
+          ${!memo && status === "pending" ? `<button class="btn-sm btn-warning" onclick="openHoldReason(${t.id})">⏸</button>` : ""}
+          <button class="btn-sm btn-danger" onclick="deleteTask(${t.id})">✕</button>
+        `}
       </div></td></tr>`;
   }).join("");
 }
@@ -646,6 +681,7 @@ function toggleTaskSelection(id, checked) {
   if (selectAllCb) selectAllCb.checked = allBoxes.length > 0 && allBoxes.length === checkedBoxes.length;
 }
 async function bulkDeleteTasks() {
+  if(isPastDate()){ alert("पुरानी तारीख के कार्य delete नहीं किए जा सकते।"); return; }
   if (selectedTaskIds.size === 0) { alert("Please select at least one task."); return; }
   const reason = prompt(`Delete ${selectedTaskIds.size} task(s)?\nReason:`); if (!reason?.trim()) { alert("Cancelled."); return; }
   if (!confirm(`Confirm delete ${selectedTaskIds.size} task(s)?`)) return;
@@ -658,8 +694,9 @@ async function bulkDeleteTasks() {
   alert(`Done:\nSuccess: ${successCount}\nFailed: ${failCount}`); await refreshAll();
 }
 
-async function toggleMemo(id,done){ try{ await taskApi({action:"memo_done", task_id:Number(id), done}); await refreshAll(); }catch(e){ alert(e.message); } }
+async function toggleMemo(id,done){ if(isPastDate()){ alert("पुरानी तारीख के कार्य में बदलाव प्रतिबंधित है।"); return; } try{ await taskApi({action:"memo_done", task_id:Number(id), done}); await refreshAll(); }catch(e){ alert(e.message); } }
 async function reassign(id){
+  if(isPastDate()){ alert("पुरानी तारीख के कार्य reassign नहीं किए जा सकते।"); return; }
   const task = tasks.find(t => t.id === id); if(!task){ alert("Task not found"); return; }
   const names = operators.map(o => `${o.full_name} [${o.id}]`).join("\n"), answer = prompt("REASSIGN\n\n" + names + "\n\nEnter Operator ID:");
   const n = Number(answer); if(!Number.isInteger(n)) return;
@@ -668,9 +705,10 @@ async function reassign(id){
 
 let pendingHoldTaskId = null;
 function initHoldReasons(){ const sel = $("holdReasonSelect"); sel.innerHTML = `<option value="">— Select Hold Reason —</option>` + HOLD_REASONS.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join(""); }
-function openHoldReason(id){ pendingHoldTaskId = Number(id); $("holdReasonTaskLabel").textContent = "Task #" + id; $("holdReasonSelect").value = ""; $("holdReasonOverlay").classList.remove("hidden"); }
+function openHoldReason(id){ if(isPastDate()){ alert("पुरानी तारीख के कार्य में बदलाव प्रतिबंधित है।"); return; } pendingHoldTaskId = Number(id); $("holdReasonTaskLabel").textContent = "Task #" + id; $("holdReasonSelect").value = ""; $("holdReasonOverlay").classList.remove("hidden"); }
 function cancelHoldReason(){ pendingHoldTaskId = null; $("holdReasonOverlay").classList.add("hidden"); }
 async function confirmHoldReason(){
+  if(isPastDate()){ alert("पुरानी तारीख के कार्य में बदलाव प्रतिबंधित है।"); return; }
   const id = pendingHoldTaskId, reason = $("holdReasonSelect").value.trim(); if(!id || !reason){ alert("Select reason."); return; }
   try{ 
     // ✅ FIX: Send both 'reason' and 'hold_reason' to ensure backend saves it correctly regardless of expected field name
@@ -679,8 +717,9 @@ async function confirmHoldReason(){
     await refreshAll(); 
   }catch(e){ alert("Hold failed: " + e.message); }
 }
-async function resumeTask(id){ if(!confirm("Resume?")) return; try{ await taskApi({action:"resume", task_id:id}); await refreshAll(); }catch(e){ alert(e.message); } }
+async function resumeTask(id){ if(isPastDate()){ alert("पुरानी तारीख के कार्य में बदलाव प्रतिबंधित है।"); return; } if(!confirm("Resume?")) return; try{ await taskApi({action:"resume", task_id:id}); await refreshAll(); }catch(e){ alert(e.message); } }
 async function deleteTask(id){
+  if(isPastDate()){ alert("पुरानी तारीख के कार्य delete नहीं किए जा सकते।"); return; }
   const reason = prompt(`Delete Task #${id}?\nReason:`); if(!reason?.trim()){ alert("Cancelled."); return; } if(!confirm(`Confirm delete #${id}?`)) return;
   try{ const task = tasks.find(t => t.id === id); await taskApi({action:"delete", task_id:id, reason:reason.trim()}); if(task) saveDeletedTask(task, reason.trim()); await refreshAll(); }catch(e){ alert("Delete failed: " + e.message); }
 }
