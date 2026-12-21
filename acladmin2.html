@@ -239,7 +239,7 @@ tr.memo-done-row{background:var(--success-light)}
 <div class="card space-card" id="spaceStatusCard">
   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:20px;">
     <div style="flex:1; min-width:300px;">
-      <h2 style="margin-bottom:12px; font-size:22px;">📊 Database Space Status</h2>
+      <h2 style="margin-bottom:12px; font-size:22px;">📊 Database Usage & Backup Status</h2>
       <div id="spaceStatusContent" style="font-size:14px;">Loading space information...</div>
     </div>
     <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -335,7 +335,7 @@ tr.memo-done-row{background:var(--success-light)}
     <div style="margin-bottom:16px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Auto Backup Enabled</label><select id="cfgAutoBackup" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"><option value="true">Yes - Automatic</option><option value="false">No - Manual Only</option></select></div>
     <div style="margin-bottom:16px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Backup Interval (Days)</label><input id="cfgBackupInterval" type="number" min="7" max="90" value="30" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"></div>
     <div style="margin-bottom:16px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Retention Period (Months)</label><input id="cfgRetentionMonths" type="number" min="1" max="24" value="4" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"></div>
-    <div style="margin-bottom:16px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Max Database Size (MB)</label><input id="cfgMaxSize" type="number" min="100" max="1000" value="450" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"></div>
+    <div style="margin-bottom:16px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Database Monitoring Threshold (MB)</label><input id="cfgMaxSize" type="number" min="100" max="10000" value="450" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"><small style="display:block;margin-top:5px;color:#666;">This is your custom alert threshold, not the Supabase plan/storage quota.</small></div>
     <div style="margin-bottom:16px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Warning Threshold (MB)</label><input id="cfgWarningThreshold" type="number" min="10" max="100" value="50" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"></div>
     <div style="margin-bottom:20px;"><label style="display:block; margin-bottom:6px; font-weight:700;">Critical Threshold (MB)</label><input id="cfgCriticalThreshold" type="number" min="5" max="50" value="20" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:6px;"></div>
     <div style="display:flex; gap:10px; justify-content:flex-end;"><button class="btn-muted" onclick="closeSpaceConfig()">Cancel</button><button class="btn-primary" onclick="saveSpaceConfig()">💾 Save Configuration</button></div>
@@ -1163,33 +1163,82 @@ async function checkOperatorBeforeDelete() {
 /* ===================================================== SPACE STATUS MANAGEMENT ===================================================== */
 let spaceStatusInterval = null, lastSpaceConfig = null;
 async function loadSpaceStatus() {
+  const content = $("spaceStatusContent");
+  if (!content) return;
   try {
+    content.textContent = "Loading live database information...";
     const { data, error } = await sb.functions.invoke("space-monitor", { body: { action: "get_status" } });
-    if (error) throw error; if (!data.success) throw new Error(data.error);
-    lastSpaceConfig = data.config; updateSpaceStatusUI(data);
-  } catch (error) { console.error("Space status failed:", error); $("spaceStatusContent").innerHTML = `<div style="opacity:0.9">❌ Space monitor is not running. Please deploy Edge Function 'space-monitor'.</div>`; }
+    if (error) throw error;
+    if (!data || data.success !== true || !data.space || !data.config) {
+      throw new Error(data?.error || "Invalid response from space-monitor.");
+    }
+    lastSpaceConfig = data.config;
+    updateSpaceStatusUI(data);
+  } catch (error) {
+    console.error("Space status failed:", error);
+    content.innerHTML = `<div style="opacity:.95">❌ Database status could not be verified: ${esc(error.message || "Unknown error")}</div><div style="margin-top:6px;font-size:12px;">Check the space-monitor Edge Function and its database permissions.</div>`;
+  }
 }
+
 function updateSpaceStatusUI(data) {
-  const space = data.space, config = data.config, lastBackup = data.last_backup;
-  const statusColors = { healthy: { bar: '#10b981', icon: '✅', text: 'Healthy' }, warning: { bar: '#fbbf24', icon: '⚠️', text: 'Warning' }, critical: { bar: '#fca5a5', icon: '🚨', text: 'Critical' } };
-  const status = statusColors[space.status] || statusColors.healthy;
-  const card = $("spaceStatusCard"); card.classList.remove('status-warning', 'status-critical');
-  if (space.status === 'warning') card.classList.add('status-warning'); if (space.status === 'critical') card.classList.add('status-critical');
-  const lastBackupText = lastBackup?.timestamp ? new Date(lastBackup.timestamp).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Never';
+  const space = data.space || {};
+  const config = data.config || {};
+  const stats = space.stats || {};
+  const lastBackup = data.last_backup || {};
+  const currentSize = Number(space.current_size_mb);
+  const monitoringLimit = Number(space.max_size_mb);
+  const remaining = Number(space.remaining_mb);
+  const usage = Number(space.usage_percentage);
+  const tasksCount = Number(stats.tasks_count);
+  const taskTableSize = Number(stats.tasks_table_size_mb);
+  const activeOperators = Number(stats.operators_count);
+
+  if (![currentSize, monitoringLimit, remaining, usage].every(Number.isFinite) || monitoringLimit <= 0) {
+    throw new Error("Database size metrics are missing or invalid.");
+  }
+
+  const statusColors = {
+    healthy: { bar: "#10b981", icon: "✅", text: "Healthy" },
+    warning: { bar: "#fbbf24", icon: "⚠️", text: "Warning" },
+    critical: { bar: "#fca5a5", icon: "🚨", text: "Critical" }
+  };
+  const status = statusColors[String(space.status || "").toLowerCase()] || statusColors.healthy;
+  const card = $("spaceStatusCard");
+  card.classList.remove("status-warning", "status-critical");
+  if (String(space.status).toLowerCase() === "warning") card.classList.add("status-warning");
+  if (String(space.status).toLowerCase() === "critical") card.classList.add("status-critical");
+
+  const lastBackupText = lastBackup.timestamp
+    ? new Date(lastBackup.timestamp).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
+    : "No successful backup recorded";
+  const backupCountText = Number.isFinite(Number(lastBackup.tasks_backed_up))
+    ? ` (${Number(lastBackup.tasks_backed_up).toLocaleString("en-IN")} tasks)` : "";
+  const usageWidth = Math.max(0, Math.min(100, usage));
+  const checkedAt = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+  const autoText = config.auto_backup_enabled
+    ? `Enabled — every ${Number(config.backup_interval_days) || "—"} days`
+    : "Disabled";
+
   $("spaceStatusContent").innerHTML = `
     <div class="space-grid">
-      <div><div class="space-stat-label">Current Size</div><div class="space-stat-value">${space.current_size_mb} MB</div></div>
-      <div><div class="space-stat-label">Max Limit</div><div class="space-stat-value">${space.max_size_mb} MB</div></div>
-      <div><div class="space-stat-label">Space Left</div><div class="space-stat-value">${space.remaining_mb} MB</div></div>
-      <div><div class="space-stat-label">Days Remaining</div><div class="space-stat-value">${space.days_remaining} days</div></div>
+      <div><div class="space-stat-label">Actual Database Size</div><div class="space-stat-value">${currentSize.toFixed(2)} MB</div></div>
+      <div><div class="space-stat-label">Monitoring Threshold</div><div class="space-stat-value">${monitoringLimit.toFixed(0)} MB</div></div>
+      <div><div class="space-stat-label">Headroom to Threshold</div><div class="space-stat-value">${Math.max(0, remaining).toFixed(2)} MB</div></div>
+      <div><div class="space-stat-label">Usage vs Threshold</div><div class="space-stat-value">${usage.toFixed(2)}%</div></div>
       <div><div class="space-stat-label">Status</div><div class="space-stat-value">${status.icon} ${status.text}</div></div>
     </div>
-    <div class="space-progress"><div class="space-progress-bar" style="background:${status.bar}; width:${space.usage_percentage}%;">${space.usage_percentage}% Used</div></div>
+    <div class="space-progress"><div class="space-progress-bar" style="background:${status.bar}; width:${usageWidth}%;">${usage.toFixed(2)}% of monitoring threshold</div></div>
     <div class="space-details">
-      <div>📋 Tasks: <b>${space.stats.tasks_count}</b> (${space.stats.tasks_table_size_mb} MB)</div>
-      <div>👥 Operators: <b>${space.stats.operators_count}</b></div>
-      <div>⏰ Last Backup: <b>${lastBackupText}</b></div>
-      <div>🔄 Auto: <b>${config.auto_backup_enabled ? 'Every ' + config.backup_interval_days + ' days' : 'Disabled'}</b></div>
+      <div>📋 Tasks: <b>${Number.isFinite(tasksCount) ? tasksCount.toLocaleString("en-IN") : "—"}</b></div>
+      <div>💾 Tasks table size: <b>${Number.isFinite(taskTableSize) ? taskTableSize.toFixed(2) + " MB" : "—"}</b></div>
+      <div>👥 Active ACL operators: <b>${Number.isFinite(activeOperators) ? activeOperators.toLocaleString("en-IN") : "—"}</b></div>
+      <div>⏰ Last successful backup: <b>${esc(lastBackupText + backupCountText)}</b></div>
+      <div>🔄 Automatic backup: <b>${esc(autoText)}</b></div>
+      <div>🗓️ Retention period: <b>${Number(config.retention_months) || "—"} month(s)</b></div>
+      <div>🔎 Last checked: <b>${esc(checkedAt)} IST</b></div>
+    </div>
+    <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,.14);font-size:12px;line-height:1.5;">
+      Note: “Monitoring Threshold” is a custom limit configured for this dashboard; it is not the actual Supabase plan quota. Remaining days are intentionally not estimated because a reliable database growth-rate history is not available.
     </div>`;
 }
 function openSpaceConfig() {
@@ -1203,10 +1252,24 @@ function openSpaceConfig() {
 function closeSpaceConfig() { $("spaceConfigModal").classList.add("hidden"); }
 async function saveSpaceConfig() {
   try {
-    const config = { auto_backup_enabled: $("cfgAutoBackup").value === 'true', backup_interval_days: parseInt($("cfgBackupInterval").value), retention_months: parseInt($("cfgRetentionMonths").value), max_database_size_mb: parseInt($("cfgMaxSize").value), warning_threshold_mb: parseInt($("cfgWarningThreshold").value), critical_threshold_mb: parseInt($("cfgCriticalThreshold").value) };
+    const config = {
+      auto_backup_enabled: $("cfgAutoBackup").value === "true",
+      backup_interval_days: Number($("cfgBackupInterval").value),
+      retention_months: Number($("cfgRetentionMonths").value),
+      max_database_size_mb: Number($("cfgMaxSize").value),
+      warning_threshold_mb: Number($("cfgWarningThreshold").value),
+      critical_threshold_mb: Number($("cfgCriticalThreshold").value)
+    };
+    if (!Number.isInteger(config.backup_interval_days) || config.backup_interval_days < 7 || config.backup_interval_days > 90) throw new Error("Backup interval must be between 7 and 90 days.");
+    if (!Number.isInteger(config.retention_months) || config.retention_months < 1 || config.retention_months > 24) throw new Error("Retention must be between 1 and 24 months.");
+    if (!Number.isInteger(config.max_database_size_mb) || config.max_database_size_mb < 100) throw new Error("Monitoring threshold must be at least 100 MB.");
+    if (!Number.isInteger(config.warning_threshold_mb) || !Number.isInteger(config.critical_threshold_mb) || config.critical_threshold_mb < 1 || config.warning_threshold_mb <= config.critical_threshold_mb || config.warning_threshold_mb >= config.max_database_size_mb) throw new Error("Thresholds must satisfy: Critical < Warning < Monitoring Threshold.");
     const { data, error } = await sb.functions.invoke("space-monitor", { body: { action: "update_config", ...config } });
-    if (error) throw error; if (!data.success) throw new Error(data.error);
-    alert("✅ Configuration saved!"); closeSpaceConfig(); await loadSpaceStatus();
+    if (error) throw error;
+    if (!data || data.success !== true) throw new Error(data?.error || "Configuration update failed.");
+    alert("✅ Configuration saved!");
+    closeSpaceConfig();
+    await loadSpaceStatus();
   } catch (error) { alert("❌ Save failed: " + error.message); }
 }
 async function triggerManualBackup() {
